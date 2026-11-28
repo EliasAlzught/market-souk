@@ -19,7 +19,7 @@ export class CreateListingDto {
   description: string;
 
   @IsInt()
-  @Min(500) // أقل سعر منطقي لإعلان (500 ل.س) لمنع إعلانات تجريبية فارغة
+  @Min(10) // أقل سعر منطقي لإعلان (500 ل.س) لمنع إعلانات تجريبية فارغة
   priceSyp: number;
 
   @IsUUID()
