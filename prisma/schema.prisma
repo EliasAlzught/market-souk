@@ -1,8 +1,9 @@
-// مخطط قاعدة البيانات - سوقنا (Souq Al-Hay API)
-// يغطي: المصادقة، الإعلانات، المحادثات، المحفظة (شام كاش)، البلاغات، الإشعارات
+
+// مخطط قاعدة البيانات - سوق سوريا (Souq Syria API)
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {
@@ -18,31 +19,29 @@ enum Role {
 }
 
 model User {
-  id              String   @id @default(uuid())
-  email           String   @unique // الهوية الأساسية للدخول (عبر Google)
-  googleId        String?  @unique // sub الراجع من Google - لمطابقة الحساب لاحقاً
-  phone           String?  @unique // بصيغة دولية: +9639xxxxxxxx - اختياري، يُضاف لاحقاً بخطوة توثيق منفصلة
-  name            String?
-  avatarUrl       String?
-  role            Role     @default(USER)
-  isPhoneVerified Boolean  @default(false) // توثيق رقم الهاتف (كان اسمها isVerified سابقاً)
-  ratingAvg     Float    @default(0)
-  ratingCount   Int      @default(0)
-  walletBalance Int      @default(0) // بالليرة السورية، بوحدات صحيحة
+  id                      String   @id @default(uuid())
+  email                   String   @unique
+  googleId                String?  @unique
+  phone                   String?  @unique
+  name                    String?
+  avatarUrl               String?
+  role                    Role     @default(USER)
+  isPhoneVerified         Boolean  @default(false)
+  ratingAvg               Float    @default(0)
+  ratingCount             Int      @default(0)
+  walletBalance           Int      @default(0)
+  freeListingsUsed        Int      @default(0)
+  packageListingsRemaining Int     @default(0)
 
-  // نظام تسعير الإعلانات: أول 3 إعلانات مجانية، وبعدها إما من رصيد باقة أو دفع لكل إعلان
-  freeListingsUsed         Int @default(0)
-  packageListingsRemaining Int @default(0)
-
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   listings           Listing[]
   messages           Message[]
   conversationsAsBuyer  Conversation[] @relation("BuyerConversations")
   conversationsAsSeller Conversation[] @relation("SellerConversations")
   walletTransactions WalletTransaction[]
-  reportsSubmitted   Report[]            @relation("ReporterRelation")
+  reportsSubmitted   Report[] @relation("ReporterRelation")
   refreshTokens      RefreshToken[]
   deviceTokens       DeviceToken[]
   notifications      Notification[]
@@ -77,8 +76,8 @@ model RefreshToken {
 // ============ الإعلانات ============
 
 enum ListingStatus {
-  AWAITING_PAYMENT // أول 3 إعلانات مجانية استهلكت، وما في باقة فعّالة - بانتظار دفع شام كاش
-  PENDING          // الدفع تأكد (أو إعلان مجاني/ضمن باقة) - بانتظار مراجعة المحتوى من الأدمن
+  AWAITING_PAYMENT
+  PENDING
   ACTIVE
   SOLD
   EXPIRED
@@ -87,15 +86,15 @@ enum ListingStatus {
 
 model Category {
   id       String    @id @default(uuid())
-  name     String    @unique // أثاث، إلكترونيات...
+  name     String    @unique
   slug     String    @unique
   listings Listing[]
 }
 
 model Area {
-  id       String    @id @default(uuid())
-  city     String // دمشق
-  district String // المزة، ركن الدين...
+  id       String @id @default(uuid())
+  city     String
+  district String
   listings Listing[]
 
   @@unique([city, district])
@@ -110,14 +109,14 @@ model Listing {
   description   String
   priceSyp      Int
   status        ListingStatus @default(PENDING)
-  isVerifiedTag Boolean       @default(false) // شارة "رقم موثّق" على صاحب الإعلان
-  boostedUntil  DateTime? // ترقية الإعلان (إعلان مميز) حتى هذا التاريخ
+  isVerifiedTag Boolean       @default(false)
+  boostedUntil  DateTime?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  seller        User           @relation(fields: [sellerId], references: [id])
-  category      Category       @relation(fields: [categoryId], references: [id])
-  area          Area           @relation(fields: [areaId], references: [id])
+  seller          User             @relation(fields: [sellerId], references: [id])
+  category        Category         @relation(fields: [categoryId], references: [id])
+  area            Area             @relation(fields: [areaId], references: [id])
   images          ListingImage[]
   conversations   Conversation[]
   reports         Report[]
@@ -146,9 +145,9 @@ model Conversation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  listing  Listing?  @relation(fields: [listingId], references: [id], onDelete: SetNull)
-  buyer    User      @relation("BuyerConversations", fields: [buyerId], references: [id])
-  seller   User      @relation("SellerConversations", fields: [sellerId], references: [id])
+  listing  Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  buyer    User     @relation("BuyerConversations", fields: [buyerId], references: [id])
+  seller   User     @relation("SellerConversations", fields: [sellerId], references: [id])
   messages Message[]
 
   @@unique([listingId, buyerId, sellerId])
@@ -169,11 +168,11 @@ model Message {
   @@index([conversationId, createdAt])
 }
 
-// ============ المحفظة والمدفوعات (شام كاش) ============
+// ============ المحفظة والمدفوعات ============
 
 enum TransactionType {
-  TOPUP      // شحن رصيد
-  PROMOTION  // ترقية إعلان
+  TOPUP
+  PROMOTION
   REFUND
 }
 
@@ -184,37 +183,37 @@ enum TransactionStatus {
 }
 
 model WalletTransaction {
-  id           String             @id @default(uuid())
-  userId       String
-  type         TransactionType
-  amountSyp    Int
-  status       TransactionStatus  @default(PENDING)
-  shamCashRef  String? // رقم العملية المرجعي من مزوّد شام كاش
-  metadata     Json? // أي بيانات إضافية (مثلاً معرّف الإعلان المرقّى)
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  id          String            @id @default(uuid())
+  userId      String
+  type        TransactionType
+  amountSyp   Int
+  status      TransactionStatus @default(PENDING)
+  shamCashRef String?
+  metadata    Json?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
   user User @relation(fields: [userId], references: [id])
 
   @@index([userId, status])
 }
 
-// ============ الدفع اليدوي عبر شام كاش (باقات + دفع لكل إعلان) ============
+// ============ الدفع اليدوي عبر شام كاش ============
 
 enum PaymentPurpose {
-  LISTING // دفع لإعلان واحد (بعد استهلاك الإعلانات المجانية ولا باقة فعّالة)
-  PACKAGE // شراء باقة إعلانات
+  LISTING
+  PACKAGE
 }
 
 enum PaymentRequestStatus {
-  PENDING   // بانتظار تأكيد الأدمن إنه المبلغ وصل فعلياً بتطبيق شام كاش
+  PENDING
   CONFIRMED
   REJECTED
 }
 
 model Package {
   id            String   @id @default(uuid())
-  name          String // مثال: "باقة 20 إعلان"
+  name          String
   listingsCount Int
   priceSyp      Int
   isActive      Boolean  @default(true)
@@ -223,17 +222,17 @@ model Package {
 }
 
 model PaymentRequest {
-  id         String               @id @default(uuid())
-  userId     String
-  purpose    PaymentPurpose
-  amountSyp  Int
-  status     PaymentRequestStatus @default(PENDING)
-  listingId  String? // محدد لو purpose = LISTING
-  packageId  String? // محدد لو purpose = PACKAGE
-  senderNote String? // المستخدم بيكتب فيه رقم هاتفه بشام كاش أو أي ملاحظة تساعد الأدمن يطابق العملية
+  id                String               @id @default(uuid())
+  userId            String
+  purpose           PaymentPurpose
+  amountSyp         Int
+  status            PaymentRequestStatus @default(PENDING)
+  listingId         String?
+  packageId         String?
+  senderNote        String?
   reviewedByAdminId String?
-  reviewedAt DateTime?
-  createdAt  DateTime             @default(now())
+  reviewedAt        DateTime?
+  createdAt         DateTime             @default(now())
 
   user    User     @relation(fields: [userId], references: [id])
   listing Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
@@ -242,7 +241,6 @@ model PaymentRequest {
   @@index([status])
 }
 
-// صف واحد فقط (singleton) يحمل معلومات استلام الدفعات - رقم شام كاش وصورة الـ QR
 model PaymentSettings {
   id                 String   @id @default("singleton")
   shamCashPhone      String
@@ -287,8 +285,8 @@ model Notification {
 model DeviceToken {
   id        String   @id @default(uuid())
   userId    String
-  token     String   @unique // FCM device token
-  platform  String // android / ios
+  token     String   @unique
+  platform  String
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
