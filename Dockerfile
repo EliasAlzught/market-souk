@@ -12,10 +12,11 @@ RUN apt-get update && apt-get install -y openssl ca-certificates \
 COPY package*.json ./
 RUN npm ci
 
-COPY prisma ./prisma
 COPY . .
 
+# Generate Prisma Client for Debian
 RUN npx prisma generate
+
 RUN npx nest build
 
 # =========================
@@ -34,10 +35,8 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 COPY --from=builder /app/prisma ./prisma
-
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-
 COPY --from=builder /app/dist ./dist
 
 RUN mkdir -p uploads/listings uploads/payment-settings
